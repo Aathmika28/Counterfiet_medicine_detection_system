@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PharmaVerify AI Ecosystem Dashboard</title>
+    <!-- Tailwind CSS, Chart.js & HTML5-QRCode scanner -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        @media print {
+            body * { visibility: hidden; }
+            #receiptPrintZone, #receiptPrintZone * { visibility: visible; }
+            #receiptPrintZone { position: absolute; left: 0; top: 0; width: 100%; color: #000 !important; background: #fff !important; }
+            .no-print { display: none !important; }
+        }
+        /* Custom neon glow utility classes */
+        .glow-aqua { filter: drop-shadow(0 0 8px rgba(6, 182, 212, 0.4)); }
+        .glow-purple { filter: drop-shadow(0 0 8px rgba(168, 85, 247, 0.4)); }
+        .glow-red { filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.4)); }
+    </style>
+</head>
+<body class="bg-black text-slate-100 min-h-screen font-sans antialiased">
+    <!-- Top Navigation Bar -->
+    <nav class="bg-slate-950/80 backdrop-blur-md border-b border-purple-900/40 p-4 sticky top-0 z-50 shadow-[0_4px_20px_rgba(168,85,247,0.15)] no-print">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <span class="text-2xl glow-aqua">🔬</span>
+                <span class="text-xl font-extrabold bg-gradient-to-r from-cyan-400 via-purple-400 to-red-500 bg-clip-text text-transparent">PharmaVerify AI</span>
+            </div>
+            <div id="sessionBadge" class="hidden text-xs bg-purple-950/60 border border-purple-500/40 px-4 py-2 rounded-full font-mono text-cyan-300 shadow-[0_0_10px_rgba(6,182,212,0.2)]"></div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8 no-print">
+        <!-- Auth Login Panel -->
+        <div id="authPanel" class="max-w-md mx-auto my-12 bg-slate-950 p-8 rounded-2xl border border-purple-900/50 shadow-[0_0_30px_rgba(168,85,247,0.2)] relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-400 via-purple-500 to-red-500"></div>
+            <h2 class="text-2xl font-bold mb-2 text-center text-slate-100">System Gateway Login</h2>
+            <p class="text-xs text-purple-300/60 text-center mb-6">Demo environment access portal.</p>
+            <div class="space-y-4">
+                <input id="userIn" type="text" placeholder="Username" class="w-full bg-black border border-purple-900/60 rounded-xl p-3 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 text-slate-200 transition">
+                <input id="passIn" type="password" placeholder="Password" class="w-full bg-black border border-purple-900/60 rounded-xl p-3 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 text-slate-200 transition">
+                <button onclick="executeLogin()" class="w-full bg-gradient-to-r from-purple-600 via-purple-700 to-cyan-600 hover:from-purple-500 hover:to-cyan-500 text-white font-bold p-3 rounded-xl transition shadow-[0_0_15px_rgba(168,85,247,0.4)]">Login</button>
+            </div>
+            <div class="mt-6 pt-4 border-t border-purple-900/40">
+                <p class="text-xs text-purple-400/60 text-center mb-2">Demo Accounts:</p>
+                <div class="grid grid-cols-3 gap-2 text-xs">
+                    <button onclick="fillDemo('admin', 'admin123')" class="bg-purple-950/40 hover:bg-purple-900/60 border border-purple-800/40 py-1.5 rounded text-purple-300 hover:text-white transition">Admin</button>
+                    <button onclick="fillDemo('mfg', 'mfg123')" class="bg-purple-950/40 hover:bg-purple-900/60 border border-purple-800/40 py-1.5 rounded text-purple-300 hover:text-white transition">Mfg</button>
+                    <button onclick="fillDemo('pharma', 'pharma123')" class="bg-purple-950/40 hover:bg-purple-900/60 border border-purple-800/40 py-1.5 rounded text-purple-300 hover:text-white transition">Pharma</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Dashboard Workspace -->
+        <div id="coreWorkspace" class="hidden space-y-8">
+            <!-- Stat Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-slate-950 border border-purple-900/40 p-6 rounded-2xl flex items-center justify-between shadow-[0_0_15px_rgba(168,85,247,0.1)]">
+                    <div><p class="text-xs font-bold text-purple-300/70 uppercase tracking-wider">Registered Batches</p><h3 id="stat_meds" class="text-3xl font-black mt-1 text-purple-400 font-mono glow-purple">0</h3></div>
+                </div>
+                <div class="bg-slate-950 border border-cyan-900/40 p-6 rounded-2xl flex items-center justify-between shadow-[0_0_15px_rgba(6,182,212,0.1)]">
+                    <div><p class="text-xs font-bold text-cyan-300/70 uppercase tracking-wider">Scan Verifications</p><h3 id="stat_scans" class="text-3xl font-black mt-1 text-cyan-400 font-mono glow-aqua">0</h3></div>
+                </div>
+                <div class="bg-slate-950 border border-red-900/40 p-6 rounded-2xl flex items-center justify-between shadow-[0_0_15px_rgba(239,68,68,0.1)]">
+                    <div><p class="text-xs font-bold text-red-400/70 uppercase tracking-wider">Intercepted Faults</p><h3 id="stat_faults" class="text-3xl font-black mt-1 text-red-500 font-mono glow-red">0</h3></div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Manufacturer Panel -->
+                <div id="mfgComponent" class="bg-slate-950 p-6 rounded-2xl border border-purple-900/50 shadow-[0_0_20px_rgba(168,85,247,0.1)]">
+                    <h3 class="text-lg font-bold text-purple-300 mb-4 flex items-center gap-2"><span>🏭</span> Manufacturer Operations Panel</h3>
+                    <div class="space-y-3">
+                        <input id="m_name" placeholder="Drug Label (e.g. Lipitor)" class="w-full bg-black border border-purple-900/60 p-3 text-sm rounded-xl outline-none focus:border-purple-400 text-slate-200 transition">
+                        <input id="m_batch" placeholder="Tracking Batch Serial UUID (e.g. B-9921)" class="w-full bg-black border border-purple-900/60 p-3 text-sm rounded-xl font-mono outline-none focus:border-purple-400 text-slate-200 transition">
+                        <input id="m_exp" placeholder="Expiration (MM/YYYY)" class="w-full bg-black border border-purple-900/60 p-3 text-sm rounded-xl outline-none focus:border-purple-400 text-slate-200 transition">
+                        <input id="m_fac" placeholder="Production Facility" class="w-full bg-black border border-purple-900/60 p-3 text-sm rounded-xl outline-none focus:border-purple-400 text-slate-200 transition">
+                        <input id="m_temp" placeholder="Storage Temp Window (e.g. 2°C - 8°C)" class="w-full bg-black border border-purple-900/60 p-3 text-sm rounded-xl outline-none focus:border-purple-400 text-slate-200 transition">
+                        <button id="btn_mfg" onclick="commitBatch()" class="w-full bg-purple-700 hover:bg-purple-600 text-white font-bold p-3 rounded-xl text-sm transition shadow-[0_0_15px_rgba(168,85,247,0.3)]">Commit to Registry</button>
+                    </div>
+                </div>
+
+                <!-- Pharmacist Panel with Image Upload and QR Scanner -->
+                <div id="rxComponent" class="bg-slate-950 p-6 rounded-2xl border border-cyan-900/50 shadow-[0_0_20px_rgba(6,182,212,0.1)]">
+                    <h3 class="text-lg font-bold text-cyan-300 mb-4 flex items-center gap-2"><span>🛡️</span> Point-of-Care Verification Engine</h3>
+                    
+                    <!-- Live Camera Viewport -->
+                    <div class="mb-4">
+                        <div id="camReader" class="hidden overflow-hidden rounded-xl border-2 border-dashed border-cyan-400 bg-black mb-3"></div>
+                        <div class="flex gap-2">
+                            <button id="btn_toggleCam" onclick="toggleWebcam()" class="w-1/2 bg-cyan-950/50 hover:bg-cyan-900/60 text-cyan-300 border border-cyan-500/40 font-bold p-2.5 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-[0_0_10px_rgba(6,182,212,0.15)]">
+                                📷 Scan Batch QR Code
+                            </button>
+                            <button id="btn_stopCam" onclick="stopWebcam()" class="hidden w-1/2 bg-red-950/60 hover:bg-red-900/80 text-red-300 border border-red-500/40 font-bold p-2.5 rounded-xl text-xs transition shadow-[0_0_10px_rgba(239,68,68,0.2)]">
+                                🛑 Stop Camera
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-4">
+                        <input id="v_batch" placeholder="Enter or Scan Batch Code Serial Key" class="w-full bg-black border border-cyan-900/60 p-3 text-sm rounded-xl font-mono outline-none focus:border-cyan-400 text-slate-200 transition">
+                        
+                        <!-- Image Upload Module -->
+                        <div class="border-2 border-dashed border-cyan-900/60 hover:border-cyan-400/80 rounded-xl p-4 bg-black/40 text-center relative transition">
+                            <label class="cursor-pointer block">
+                                <span class="text-xs text-cyan-300 font-bold block mb-1">📷 Upload Medicine Packaging Image</span>
+                                <input type="file" id="v_image" accept="image/jpeg,image/png,image/jpg" onchange="previewImageFile(event)" class="hidden">
+                                <span id="uploadStatusText" class="text-[11px] text-slate-400 block">Formats: JPG, JPEG, PNG</span>
+                            </label>
+                            <img id="uploadImgPreview" class="hidden mt-2 max-h-32 mx-auto rounded-lg border border-cyan-900/40">
+                        </div>
+
+                        <button id="btn_rx" onclick="runNeuralValidation()" class="w-full bg-gradient-to-r from-cyan-600 to-teal-500 hover:from-cyan-500 hover:to-teal-400 text-slate-950 font-extrabold p-3 rounded-xl text-sm transition shadow-[0_0_15px_rgba(6,182,212,0.3)]">Run AI Scan</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Prediction Details & Grad-CAM Heatmap -->
+            <div id="aiMetricReport" class="hidden"></div>
+
+            <!-- Chart Section -->
+            <div class="bg-slate-950 p-6 rounded-2xl border border-purple-900/40 shadow-[0_0_20px_rgba(168,85,247,0.1)]">
+                <h3 class="text-sm font-bold tracking-widest uppercase text-purple-300/80 mb-4">AI Verification Activity Chart</h3>
+                <div class="h-64 relative"><canvas id="liveTrendChart"></canvas></div>
+            </div>
+
+            <!-- Grids & Tables -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <!-- Drug registry list -->
+                <div class="space-y-3 bg-slate-950 p-5 rounded-2xl border border-purple-900/40 col-span-1">
+                    <h4 class="text-xs font-bold text-purple-300/80 uppercase tracking-widest">Active Drug Registry</h4>
+                    <div id="invGrid" class="bg-black border border-purple-900/40 rounded-xl p-3 h-80 overflow-y-auto space-y-2 text-sm"></div>
+                </div>
+                <!-- Verification History Table -->
+                <div class="space-y-3 bg-slate-950 p-5 rounded-2xl border border-cyan-900/40 col-span-1 lg:col-span-2">
+                    <h4 class="text-xs font-bold text-cyan-300/80 uppercase tracking-widest">Verification Audit History Ledger</h4>
+                    <div class="overflow-x-auto rounded-xl border border-cyan-950 bg-black">
+                        <table class="w-full text-xs text-slate-200">
+                            <thead class="bg-slate-900/60 border-b border-cyan-950/60 text-cyan-400/80 text-left font-bold uppercase tracking-wider">
+                                <tr>
+                                    <th class="p-3">Medicine Label</th>
+                                    <th class="p-3">Batch Serial</th>
+                                    <th class="p-3">Result</th>
+                                    <th class="p-3">Confidence</th>
+                                    <th class="p-3">Scanned By</th>
+                                    <th class="p-3 text-right">Report</th>
+                                </tr>
+                            </thead>
+                            <tbody id="auditTableBody" class="divide-y divide-cyan-950/20">
+                                <tr>
+                                    <td colspan="6" class="p-4 text-center text-slate-500 italic">No verification history logs located.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Printable Receipt Layout -->
+    <div id="receiptPrintZone" class="hidden p-8 max-w-xl mx-auto bg-white text-black rounded-lg border border-gray-300 my-4">
+        <div class="text-center border-b-2 border-dashed border-gray-400 pb-4 mb-4">
+            <h2 class="text-xl font-black uppercase">PharmaVerify Security Ledger</h2>
+            <p class="text-xs text-gray-500">Official Cryptographic Integrity Verification Receipt</p>
+        </div>
+        <div id="receiptContent" class="space-y-2 text-sm font-mono"></div>
+        <div class="mt-4 text-center no-print"><button onclick="closeReceiptLayout()" class="bg-gray-900 text-white p-2 rounded text-xs">Close</button></div>
+    </div>
+
+    <!-- Script Logic -->
+    <script>
+        let jwtSessionToken = "";
+        let authenticatedRole = "";
+        let chartsInstance = null;
+        let html5QrCode = null;
+
+        function fillDemo(u, p) {
+            document.getElementById('userIn').value = u;
+            document.getElementById('passIn').value = p;
+        }
+
+        async function executeLogin() {
+            const params = new FormData();
+            params.append('username', document.getElementById('userIn').value);
+            params.append('password', document.getElementById('passIn').value);
+
+            const response = await fetch('/token', { method: 'POST', body: params });
+            if (response.ok) {
+                const sessionPayload = await response.json();
+                jwtSessionToken = sessionPayload.access_token;
+                authenticatedRole = sessionPayload.role;
+                renderDynamicDashboardLayouts();
+                refreshDatabaseLedgers();
+            } else {
+                alert("Login failed.");
+            }
+        }
+
+        function renderDynamicDashboardLayouts() {
+            document.getElementById('authPanel').classList.add('hidden');
+            document.getElementById('coreWorkspace').classList.remove('hidden');
+            document.getElementById('sessionBadge').innerText = `Role: ${authenticatedRole}`;
+            document.getElementById('sessionBadge').classList.remove('hidden');
+
+            const isMfgAllowed = authenticatedRole === 'Manufacturer' || authenticatedRole === 'Admin';
+            const isRxAllowed = authenticatedRole === 'Pharmacist' || authenticatedRole === 'Admin';
+
+            document.getElementById('mfgComponent').style.opacity = isMfgAllowed ? "1" : "0.25";
+            document.getElementById('btn_mfg').disabled = !isMfgAllowed;
+            document.getElementById('rxComponent').style.opacity = isRxAllowed ? "1" : "0.25";
+            document.getElementById('btn_rx').disabled = !isRxAllowed;
+        }
+
+        /* IMAGE FILE PREVIEW CONTROLS */
+        function previewImageFile(event) {
+            const file = event.target.files[0];
+            const preview = document.getElementById('uploadImgPreview');
+            const statusText = document.getElementById('uploadStatusText');
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    preview.src = e.target.result;
+                    preview.classList.remove('hidden');
+                    statusText.innerText = file.name;
+                };
+                reader.readAsDataURL(file);
+            } else {
+                preview.classList.add('hidden');
+                statusText.innerText = "Formats: JPG, JPEG, PNG";
+            }
+        }
+
+        /* WEBCAM CAMERA SCANNER CONTROLS */
+        async function toggleWebcam() {
+            const readerDiv = document.getElementById('camReader');
+            readerDiv.classList.remove('hidden');
+            document.getElementById('btn_stopCam').classList.remove('hidden');
+
+            if (!html5QrCode) {
+                html5QrCode = new Html5Qrcode("camReader");
+            }
+
+            try {
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 250, height: 250 } },
+                    (decodedText) => {
+                        document.getElementById('v_batch').value = decodedText;
+                        stopWebcam();
+                    },
+                    (errorMessage) => { /* frame scan error */ }
+                );
+            } catch (err) {
+                alert("Camera access denied or camera not found.");
+                stopWebcam();
+            }
+        }
+
+        async function stopWebcam() {
+            if (html5QrCode && html5QrCode.isScanning) {
+                await html5QrCode.stop();
+            }
+            document.getElementById('camReader').classList.add('hidden');
+            document.getElementById('btn_stopCam').classList.add('hidden');
+        }
+
+        async function commitBatch() {
+            const dataset = {
+                name: document.getElementById('m_name').value,
+                batch_number: document.getElementById('m_batch').value,
+                expiry_date: document.getElementById('m_exp').value,
+                manufacturer: document.getElementById('m_fac').value,
+                storage_temp: document.getElementById('m_temp').value
+            };
+
+            const response = await fetch('/api/medicines', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${jwtSessionToken}`
+                },
+                body: JSON.stringify(dataset)
+            });
+
+            if (response.ok) {
+                alert("Batch successfully committed to global registry!");
+                document.getElementById('m_name').value = '';
+                document.getElementById('m_batch').value = '';
+                document.getElementById('m_exp').value = '';
+                document.getElementById('m_fac').value = '';
+                document.getElementById('m_temp').value = '';
+                refreshDatabaseLedgers();
+            } else {
+                const err = await response.json();
+                alert(`Commit Error: ${err.detail}`);
+            }
+        }
+
+        async function runNeuralValidation() {
+            const batchNum = document.getElementById('v_batch').value;
+            const imgInput = document.getElementById('v_image');
+            
+            if (!batchNum) {
+                alert("Please enter or scan a valid Batch Code Serial.");
+                return;
+            }
+            if (!imgInput.files || imgInput.files.length === 0) {
+                alert("Please upload a medicine packaging image.");
+                return;
+            }
+            
+            const btn = document.getElementById('btn_rx');
+            btn.disabled = true;
+            btn.innerText = "Processing AI Diagnostics...";
+
+            const formData = new FormData();
+            formData.append('batch_number', batchNum);
+            formData.append('image', imgInput.files[0]);
+
+            try {
+                const response = await fetch('/api/verify', {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${jwtSessionToken}`
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    const report = await response.json();
+                    const reportBox = document.getElementById('aiMetricReport');
+                    reportBox.classList.remove('hidden');
+
+                    const isGenuine = report.prediction === "Genuine";
+                    const badgeColor = isGenuine 
+                        ? "bg-emerald-950/70 border-emerald-500 text-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.2)]" 
+                        : "bg-red-950/70 border-red-500 text-red-400 shadow-[0_0_10px_rgba(239,68,68,0.2)]";
+
+                    reportBox.className = "mt-6 p-6 rounded-2xl bg-slate-950 border border-purple-900/30 text-slate-200 space-y-4 shadow-[0_10px_30px_rgba(0,0,0,0.5)]";
+                    reportBox.innerHTML = `
+                        <div class="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-purple-950/40 pb-3 gap-2">
+                            <div>
+                                <h4 class="text-lg font-bold text-slate-100">${report.medicine_name}</h4>
+                                <p class="text-xs text-purple-400 font-mono">Batch: ${report.batch_number}</p>
+                            </div>
+                            <div class="flex items-center space-x-2">
+                                <span class="border px-3 py-1 rounded-full text-xs font-bold ${badgeColor}">${report.prediction.toUpperCase()}</span>
+                                <span class="bg-slate-900 border border-purple-900/60 text-slate-300 px-2 py-1 rounded font-mono text-xs">${report.confidence_score}% Confidence</span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 my-4">
+                            <div class="space-y-1">
+                                <span class="text-[10px] text-purple-400/80 font-bold uppercase tracking-wider block">Uploaded Packaging Image</span>
+                                <div class="rounded-xl overflow-hidden border border-purple-950/20 bg-black aspect-video flex items-center justify-center p-1">
+                                    <img src="${report.image_path}" class="object-contain w-full h-full rounded-lg max-h-48">
+                                </div>
+                            </div>
+                            <div class="space-y-1">
+                                <span class="text-[10px] text-purple-400/80 font-bold uppercase tracking-wider flex items-center gap-1 block">🔬 Grad-CAM Heatmap Visualization</span>
+                                <div class="rounded-xl overflow-hidden border border-purple-950/20 bg-black aspect-video flex items-center justify-center p-1">
+                                    <img src="${report.heatmap_path}" class="object-contain w-full h-full rounded-lg max-h-48">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="bg-slate-900/50 border border-purple-950/20 p-4 rounded-xl space-y-2">
+                            <span class="text-[10px] text-purple-400/80 font-bold uppercase tracking-wider block">Explainable AI (XAI) Focus Summary</span>
+                            <p class="text-xs text-slate-300 leading-relaxed">${report.ai_analysis}</p>
+                            
+                            <div class="pt-2 border-t border-purple-950/40">
+                                <span class="text-[10px] text-purple-400/60 font-bold block mb-1">Model Focused Regions:</span>
+                                <div class="flex flex-wrap gap-2 text-xs">
+                                    ${isGenuine ? `
+                                        <span class="bg-emerald-950/40 border border-emerald-900 text-emerald-400 px-2.5 py-0.5 rounded-full">✓ Logo Structure</span>
+                                        <span class="bg-emerald-950/40 border border-emerald-900 text-emerald-400 px-2.5 py-0.5 rounded-full">✓ Brand Name Typography</span>
+                                        <span class="bg-emerald-950/40 border border-emerald-900 text-emerald-400 px-2.5 py-0.5 rounded-full">✓ Package Layout</span>
+                                        <span class="bg-emerald-950/40 border border-emerald-900 text-emerald-400 px-2.5 py-0.5 rounded-full">✓ Printing Pattern</span>
+                                    ` : `
+                                        <span class="bg-red-950/40 border border-red-900/50 text-red-400 px-2.5 py-0.5 rounded-full">✗ Misaligned Brand Text</span>
+                                        <span class="bg-red-950/40 border border-red-900/50 text-red-400 px-2.5 py-0.5 rounded-full">✗ Low Contrast Logo</span>
+                                        <span class="bg-red-950/40 border border-red-900/50 text-red-400 px-2.5 py-0.5 rounded-full">✗ Printing Inconsistencies</span>
+                                    `}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                            <button onclick="downloadPdfReport('${report.pdf_url}')" class="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-1 shadow-[0_4px_15px_rgba(37,99,235,0.25)]">
+                                📄 Download PDF Verification Report
+                            </button>
+                            <button onclick="generateVerificationReceipt('${report.id}', '${report.batch_number}', '${report.medicine_name}', ${isGenuine}, ${report.confidence_score})" class="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-purple-900/40 py-2.5 px-4 rounded-xl text-xs font-bold transition">
+                                🖨️ Print Receipt
+                            </button>
+                        </div>
+                    `;
+                    
+                    // Reset inputs
+                    imgInput.value = "";
+                    document.getElementById('uploadImgPreview').classList.add('hidden');
+                    document.getElementById('uploadStatusText').innerText = "Formats: JPG, JPEG, PNG";
+
+                    refreshDatabaseLedgers();
+                    // Scroll to report view
+                    reportBox.scrollIntoView({ behavior: 'smooth' });
+                } else {
+                    const err = await response.json();
+                    alert(`AI Scanner Service Error: ${err.detail}`);
+                }
+            } catch (err) {
+                console.error(err);
+                alert("An error occurred during verification.");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = "Run AI Scan";
+            }
+        }
+
+        async function downloadPdfReport(url) {
+            try {
+                const response = await fetch(url, {
+                    headers: { 'Authorization': `Bearer ${jwtSessionToken}` }
+                });
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const downloadUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = `Verification-Report-${Date.now()}.pdf`;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                } else {
+                    alert("Failed to download PDF report from server.");
+                }
+            } catch (err) {
+                console.error(err);
+                alert("Network error occurred downloading the report.");
+            }
+        }
+
+        async function refreshDatabaseLedgers() {
+            const medRes = await fetch('/api/medicines', {
+                headers: { 'Authorization': `Bearer ${jwtSessionToken}` }
+            });
+            const meds = await medRes.json();
+            
+            const invContainer = document.getElementById('invGrid');
+            invContainer.innerHTML = meds.length === 0 ? '<p class="text-purple-300/40 text-xs italic">No active batches registered.</p>' : '';
+            meds.forEach(m => {
+                invContainer.innerHTML += `
+                    <div class="p-3 bg-slate-950 border border-purple-900/40 rounded-lg flex justify-between items-center">
+                        <div>
+                            <div class="font-bold text-purple-200">${m.name}</div>
+                            <div class="text-xs text-purple-300/60">Mfg: ${m.manufacturer} | Exp: ${m.expiry_date}</div>
+                        </div>
+                        <span class="font-mono text-xs bg-purple-950 border border-purple-700/50 text-purple-300 px-2 py-1 rounded">${m.batch_number}</span>
+                    </div>
+                `;
+            });
+
+            const auditRes = await fetch('/api/verifications', {
+                headers: { 'Authorization': `Bearer ${jwtSessionToken}` }
+            });
+            const audits = await auditRes.json();
+            
+            const auditContainer = document.getElementById('auditTableBody');
+            auditContainer.innerHTML = audits.length === 0 
+                ? '<tr><td colspan="6" class="p-4 text-center text-slate-500 italic">No verification history logs located.</td></tr>' 
+                : '';
+            
+            let faultCount = 0;
+            audits.forEach(a => {
+                const isGenuine = a.prediction === "Genuine";
+                if (!isGenuine) faultCount++;
+                
+                auditContainer.innerHTML += `
+                    <tr class="hover:bg-cyan-950/10 transition border-b border-cyan-950/30">
+                        <td class="p-3 font-semibold text-slate-200">${a.medicine_name}</td>
+                        <td class="p-3 font-mono text-cyan-400">${a.batch_number}</td>
+                        <td class="p-3">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                                isGenuine 
+                                ? 'bg-emerald-950/50 border border-emerald-900/50 text-emerald-400' 
+                                : 'bg-red-950/50 border border-red-900/50 text-red-400'
+                            }">
+                                ${a.prediction.toUpperCase()}
+                            </span>
+                        </td>
+                        <td class="p-3 font-mono text-slate-300">${a.confidence_score}%</td>
+                        <td class="p-3 text-slate-400">${a.verified_by} <span class="text-[10px] text-slate-600">(${a.user_role})</span></td>
+                        <td class="p-3 text-right">
+                            <button onclick="downloadPdfReport('${a.pdf_url}')" class="bg-cyan-950 border border-cyan-900/50 hover:bg-cyan-900/30 text-cyan-300 text-[10px] font-bold px-3 py-1.5 rounded-md transition shadow-[0_0_8px_rgba(6,182,212,0.1)]">
+                                📄 Download PDF
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('stat_meds').innerText = meds.length;
+            document.getElementById('stat_scans').innerText = audits.length;
+            document.getElementById('stat_faults').innerText = faultCount;
+
+            updateAnalyticsChart(audits);
+        }
+
+        function updateAnalyticsChart(audits) {
+            const ctx = document.getElementById('liveTrendChart').getContext('2d');
+            
+            const passMap = {};
+            const failMap = {};
+            
+            audits.forEach(a => {
+                const dateKey = new Date(a.timestamp).toLocaleDateString();
+                const isGenuine = a.prediction === "Genuine";
+                if (isGenuine) {
+                    passMap[dateKey] = (passMap[dateKey] || 0) + 1;
+                } else {
+                    failMap[dateKey] = (failMap[dateKey] || 0) + 1;
+                }
+            });
+
+            const labels = Array.from(new Set([...Object.keys(passMap), ...Object.keys(failMap)])).slice(-7);
+            const passData = labels.map(l => passMap[l] || 0);
+            const failData = labels.map(l => failMap[l] || 0);
+
+            if (chartsInstance) {
+                chartsInstance.destroy();
+            }
+
+            chartsInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels.length > 0 ? labels : ['Today'],
+                    datasets: [
+                        {
+                            label: 'Authentic Verifications',
+                            data: passData.length > 0 ? passData : [0],
+                            borderColor: '#06b6d4',
+                            backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                            fill: true,
+                            tension: 0.4
+                        },
+                        {
+                            label: 'Counterfeit Alerts',
+                            data: failData.length > 0 ? failData : [0],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                            fill: true,
+                            tension: 0.4
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: '#c084fc' } } },
+                    scales: {
+                        x: { ticks: { color: '#a855f7' }, grid: { color: 'rgba(168, 85, 247, 0.1)' } },
+                        y: { ticks: { color: '#a855f7', precision: 0 }, grid: { color: 'rgba(168, 85, 247, 0.1)' } }
+                    }
+                }
+            });
+        }
+
+        function generateVerificationReceipt(id, batch, name, status, confidence) {
+            const receiptZone = document.getElementById('receiptPrintZone');
+            const receiptContent = document.getElementById('receiptContent');
+            
+            receiptContent.innerHTML = `
+                <div><strong>Transaction Hash ID:</strong> ${id}</div>
+                <div><strong>Batch Identifier:</strong> ${batch}</div>
+                <div><strong>Drug Label:</strong> ${name}</div>
+                <div><strong>Integrity Status:</strong> ${status ? 'AUTHENTIC' : 'SUSPECTED COUNTERFEIT'}</div>
+                <div><strong>AI Neural Confidence:</strong> ${confidence}%</div>
+                <div><strong>Timestamp UTC:</strong> ${new Date().toISOString()}</div>
+            `;
+
+            receiptZone.classList.remove('hidden');
+            window.print();
+        }
+
+        function closeReceiptLayout() {
+            document.getElementById('receiptPrintZone').classList.add('hidden');
+        }
+    </script>
+</body>
+</html>
