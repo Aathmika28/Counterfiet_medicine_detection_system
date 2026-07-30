@@ -90,7 +90,9 @@ echo.
 :: STEP 4: Backend preflight (informational)
 :: ==================================================
 echo [4/6] Running backend preflight checks...
-python "%BACKEND%\scripts\preflight.py"
+pushd "%BACKEND%"
+python scripts\preflight.py
+popd
 echo.
 
 :: ==================================================
@@ -113,7 +115,7 @@ echo.
 :: ==================================================
 echo [6/6] Setting up frontend...
 if not exist "%ROOT%\node_modules" (
-    echo  Installing npm packages (first run can take a few minutes)...
+    echo  Installing npm packages ^(first run can take a few minutes^)...
     pushd "%ROOT%"
     call npm install
     popd
