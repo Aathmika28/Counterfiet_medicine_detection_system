@@ -46,12 +46,37 @@ const STAGES = [
 
 type StageState = "pending" | "active" | "done" | "failed" | "skipped";
 
+type VlmResult = {
+  available: boolean;
+  is_medicine_package?: boolean | null;
+  medicine_name?: string | null;
+  manufacturer?: string | null;
+  batch_number?: string | null;
+  mfg_date?: string | null;
+  expiry_date?: string | null;
+  mrp?: string | null;
+  red_flags?: string[];
+  note?: string;
+};
+
+type BatchResult = {
+  checked: boolean;
+  found?: boolean;
+  registered_medicine?: string;
+  name_match?: boolean;
+  expiry_consistent?: boolean;
+  notes?: string[];
+  note?: string;
+};
+
 type PipelineResult = {
   verification_id: string;
   decision: "genuine" | "suspicious" | "counterfeit" | "inconclusive";
   risk_score: number;
   ocr_text?: string;
   qr_result?: unknown;
+  vlm_result?: VlmResult;
+  batch_result?: BatchResult;
   explanation?: { summary?: string; reasons?: string[] };
   pipeline_stage?: string;
   pdf_url?: string | null;
@@ -698,6 +723,51 @@ function ResultCard({ result }: { result: PipelineResult }) {
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">Explanation unavailable.</p>
       )}
+      {!!result.explanation?.reasons?.length && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+          {result.explanation.reasons.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      )}
+
+      {result.vlm_result?.available && (
+        <div className="mt-4 rounded-md border border-border bg-muted/30 p-3 text-sm">
+          <p className="font-medium text-foreground">Read from packaging</p>
+          <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-1 text-muted-foreground">
+            <dt>Medicine</dt>
+            <dd className="text-foreground">{result.vlm_result.medicine_name ?? "—"}</dd>
+            <dt>Manufacturer</dt>
+            <dd className="text-foreground">{result.vlm_result.manufacturer ?? "—"}</dd>
+            <dt>Batch number</dt>
+            <dd className="text-foreground">{result.vlm_result.batch_number ?? "—"}</dd>
+            <dt>Expiry date</dt>
+            <dd className="text-foreground">{result.vlm_result.expiry_date ?? "—"}</dd>
+          </dl>
+          {!!result.vlm_result.red_flags?.length && (
+            <div className="mt-2">
+              <p className="font-medium text-destructive">Visual concerns</p>
+              <ul className="list-disc space-y-0.5 pl-5">
+                {result.vlm_result.red_flags.map((f, i) => (
+                  <li key={i}>{f}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+
+      {result.batch_result?.checked && (
+        <div className="mt-3 rounded-md border border-border p-3 text-sm">
+          <p className="font-medium text-foreground">Batch registry check</p>
+          <p className="mt-1 text-muted-foreground">
+            {result.batch_result.found
+              ? `Found — registered to "${result.batch_result.registered_medicine}".`
+              : result.batch_result.note ?? "Batch number not found in the registry."}
+          </p>
+        </div>
+      )}
+
       {result.pdf_url && (
         <a
           href={result.pdf_url.startsWith("http") ? result.pdf_url : `${API_BASE_URL}${result.pdf_url}`}

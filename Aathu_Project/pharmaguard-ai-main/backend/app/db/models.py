@@ -102,6 +102,8 @@ class VerificationHistory(Base):
     texture_result: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     detection_result: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     classification_result: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    vlm_result: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+    batch_result: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     explanation: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
     risk_score: Mapped[Optional[float]] = mapped_column(Numeric, nullable=True)
     decision: Mapped[str] = mapped_column(String, default="inconclusive")

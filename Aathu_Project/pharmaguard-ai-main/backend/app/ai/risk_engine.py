@@ -35,6 +35,24 @@ def assess(result: dict[str, Any]) -> dict[str, Any]:
         weights_used += 1
         score += (1.0 - float(cls.get("confidence") or 0.0)) * 0.3
 
+    vlm = result.get("vlm_result") or {}
+    if vlm.get("available"):
+        weights_used += 1
+        if vlm.get("is_medicine_package") is False:
+            score += 1.0
+        score += min(len(vlm.get("red_flags") or []), 3) * 0.15
+
+    batch = result.get("batch_result") or {}
+    if batch.get("checked"):
+        weights_used += 1
+        if not batch.get("found"):
+            score += 0.8
+        else:
+            if batch.get("name_match") is False:
+                score += 0.5
+            if batch.get("expiry_consistent") is False:
+                score += 0.3
+
     if weights_used == 0:
         return {"score": 0.0, "decision": "inconclusive"}
 

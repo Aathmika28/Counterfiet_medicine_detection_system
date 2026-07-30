@@ -22,6 +22,8 @@ class VerifyResponse(BaseModel):
     classification_result: Optional[dict] = None
     packaging_result: Optional[dict] = None
     texture_result: Optional[dict] = None
+    vlm_result: Optional[dict] = None
+    batch_result: Optional[dict] = None
     explanation: Optional[dict] = None
     pdf_url: Optional[str] = None
 

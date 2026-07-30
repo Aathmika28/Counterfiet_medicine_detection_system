@@ -17,10 +17,12 @@ from app.ai import (
     medicine_detector,
     medicine_classifier,
     ocr_engine,
+    vlm_extractor,
     barcode_detector,
     packaging_verifier,
     texture_analyzer,
     logo_verifier,
+    batch_verifier,
     risk_engine,
     explainable_ai,
 )
@@ -46,7 +48,9 @@ def run_pipeline(image_path: Path, db: Session) -> dict[str, Any]:
     result["classification_result"] = medicine_classifier.classify(image)
 
     result["pipeline_stage"] = "ocr"
-    result["ocr_text"] = ocr_engine.recognize(image)
+    vlm = vlm_extractor.extract(image)
+    result["vlm_result"] = vlm
+    result["ocr_text"] = ocr_engine.recognize(image) or vlm.get("ocr_text", "")
 
     result["pipeline_stage"] = "barcode"
     result["qr_result"] = barcode_detector.decode(image, db=db)
@@ -59,6 +63,9 @@ def run_pipeline(image_path: Path, db: Session) -> dict[str, Any]:
 
     result["pipeline_stage"] = "logo"
     result["logo_result"] = logo_verifier.verify(image, db=db)
+
+    result["pipeline_stage"] = "database"
+    result["batch_result"] = batch_verifier.verify(vlm, db=db)
 
     result["pipeline_stage"] = "risk"
     risk = risk_engine.assess(result)

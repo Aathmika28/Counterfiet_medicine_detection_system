@@ -75,6 +75,8 @@ def generate_pdf(
         ("packaging_result", "Packaging comparison"),
         ("texture_result", "Texture analysis"),
         ("classification_result", "Classification"),
+        ("vlm_result", "AI extraction (Ollama vision model)"),
+        ("batch_result", "Batch registry check"),
     ]:
         story.append(Paragraph(f"<b>{label}</b>", styles["Heading3"]))
         data = result.get(key) or {}

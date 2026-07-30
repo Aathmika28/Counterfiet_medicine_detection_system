@@ -73,12 +73,20 @@ def _check_import(module: str, purpose: str) -> Check:
         importlib.import_module(module)
         return Check(module, True, purpose)
     except Exception as e:  # noqa: BLE001
-        optional = module in {"paddleocr", "ultralytics", "torch"}
+        optional = module in {"paddleocr", "ultralytics", "torch", "pyzbar.pyzbar"}
+        fix = f"pip install {module}  # (optional AI dep)" if optional else f"pip install {module}"
+        if module == "pyzbar.pyzbar":
+            fix = (
+                "pyzbar's bundled libzbar DLL is missing a dependency on this system "
+                "(common on Windows). barcode_detector.py already degrades gracefully "
+                "at runtime — install the zbar shared library if you need real QR/"
+                "barcode decoding, e.g. via the zbar-shared conda package."
+            )
         return Check(
             module,
             None if optional else False,
             f"{purpose} — import failed: {e}",
-            fix=f"pip install {module}  # (optional AI dep)" if optional else f"pip install {module}",
+            fix=fix,
         )
 
 
@@ -121,6 +129,33 @@ def _check_weights() -> list[Check]:
     ]
 
 
+def _check_ollama() -> Check:
+    try:
+        import httpx
+
+        r = httpx.get(f"{settings.ollama_host}/api/tags", timeout=2.0)
+        r.raise_for_status()
+        models = {m.get("name", "").split(":")[0] for m in r.json().get("models", [])}
+        wanted = settings.ollama_vision_model.split(":")[0]
+        if wanted in models:
+            return Check("Ollama vision model", True, f"{settings.ollama_vision_model} is pulled")
+        return Check(
+            "Ollama vision model",
+            None,
+            f"Ollama is running but '{settings.ollama_vision_model}' is not pulled",
+            fix=f"ollama pull {settings.ollama_vision_model}",
+        )
+    except Exception as e:  # noqa: BLE001
+        return Check(
+            "Ollama vision model",
+            None,
+            f"Ollama unreachable at {settings.ollama_host}: {e}",
+            fix="Install Ollama (https://ollama.com), run `ollama serve`, then "
+            f"`ollama pull {settings.ollama_vision_model}`. Optional — the OCR "
+            "stage degrades gracefully without it.",
+        )
+
+
 def _check_database() -> Check:
     try:
         from app.db.session import ping_db
@@ -149,6 +184,7 @@ def run() -> int:
         ("Environment", _check_env),
         ("Python dependencies", _check_deps),
         ("Model weights", _check_weights),
+        ("Ollama", lambda: [_check_ollama()]),
         ("Database", lambda: [_check_database()]),
     ]
     hard_failures = 0

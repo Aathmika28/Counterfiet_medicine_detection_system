@@ -48,10 +48,12 @@ backend/
 │       ├── medicine_detector.py    # YOLOv8 integration point
 │       ├── medicine_classifier.py  # MobileNetV2 integration point
 │       ├── ocr_engine.py           # PaddleOCR integration point
+│       ├── vlm_extractor.py        # Ollama vision-LLM: reads name/batch/dates + visual red flags
 │       ├── barcode_detector.py     # OpenCV / pyzbar
 │       ├── packaging_verifier.py   # embedding cosine similarity
 │       ├── texture_analyzer.py     # OpenCV texture features
 │       ├── logo_verifier.py
+│       ├── batch_verifier.py       # cross-checks vlm_extractor's fields against batches/medicines
 │       ├── risk_engine.py
 │       ├── explainable_ai.py
 │       └── report_generator.py     # ReportLab PDF
@@ -81,6 +83,8 @@ Frontend then talks to `http://localhost:8000` (set `VITE_API_BASE_URL`).
 | `ALLOWED_ORIGINS` | Comma-separated CORS origins (default `http://localhost:5173,http://localhost:8080`) |
 | `YOLO_WEIGHTS` | Optional path to `.pt` file for medicine detector |
 | `CLASSIFIER_WEIGHTS` | Optional path to `.pth` for classifier |
+| `OLLAMA_HOST` | Local Ollama server, default `http://localhost:11434` |
+| `OLLAMA_VISION_MODEL` | Vision-capable model to run (`ollama pull <name>` first), default `llama3.2-vision` |
 
 ## Bringing your own models
 

@@ -39,6 +39,32 @@ def explain(result: dict[str, Any]) -> dict[str, Any]:
             f"Classifier: {cls['label']} (confidence {float(cls.get('confidence') or 0.0):.2f})."
         )
 
+    vlm = result.get("vlm_result") or {}
+    if vlm.get("available"):
+        if vlm.get("is_medicine_package") is False:
+            reasons.append("Vision model: the image does not appear to show medicine packaging.")
+        else:
+            name = vlm.get("medicine_name") or "not readable"
+            batch = vlm.get("batch_number") or "not readable"
+            reasons.append(f"Vision model read: medicine '{name}', batch '{batch}'.")
+        for flag in vlm.get("red_flags") or []:
+            reasons.append(f"Visual concern: {flag}.")
+    else:
+        reasons.append(f"Vision model unavailable: {vlm.get('note', 'not configured')}.")
+
+    batch_result = result.get("batch_result") or {}
+    if batch_result.get("checked"):
+        if not batch_result.get("found"):
+            reasons.append(batch_result.get("note", "Batch number not found in the registry."))
+        else:
+            reasons.append(
+                f"Batch '{batch_result.get('batch_number')}' matches registered medicine "
+                f"'{batch_result.get('registered_medicine')}' (name similarity "
+                f"{batch_result.get('name_similarity', 0):.2f})."
+            )
+            for note in batch_result.get("notes") or []:
+                reasons.append(note)
+
     if not reasons:
         return {"summary": "Explanation unavailable.", "reasons": []}
 

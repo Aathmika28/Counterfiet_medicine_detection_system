@@ -64,6 +64,8 @@ async def verify(
         texture_result=result.get("texture_result"),
         detection_result=result.get("detection_result"),
         classification_result=result.get("classification_result"),
+        vlm_result=result.get("vlm_result"),
+        batch_result=result.get("batch_result"),
         explanation=result.get("explanation"),
         risk_score=result.get("risk_score"),
         decision=result.get("decision", "inconclusive"),
@@ -95,6 +97,8 @@ async def verify(
         classification_result=vh.classification_result,
         packaging_result=vh.packaging_result,
         texture_result=vh.texture_result,
+        vlm_result=vh.vlm_result,
+        batch_result=vh.batch_result,
         explanation=vh.explanation,
         pdf_url=f"/api/reports/{vh.id}",
     )

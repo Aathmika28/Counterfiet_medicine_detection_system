@@ -19,6 +19,12 @@ class Settings(BaseSettings):
     yolo_weights: str = ""
     classifier_weights: str = ""
 
+    # Local Ollama vision-language model — reads packaging text/fields.
+    # Pull a vision model first, e.g.: ollama pull llama3.2-vision
+    ollama_host: str = Field(default="http://localhost:11434")
+    ollama_vision_model: str = Field(default="llama3.2-vision")
+    ollama_timeout_seconds: float = Field(default=120.0)
+
     @cached_property
     def allowed_origins_list(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
